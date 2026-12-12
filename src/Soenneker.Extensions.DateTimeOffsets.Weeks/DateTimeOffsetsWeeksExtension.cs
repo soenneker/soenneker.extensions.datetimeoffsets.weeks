@@ -26,12 +26,11 @@ public static class DateTimeOffsetsWeeksExtension
     /// </returns>
     /// <remarks>
     /// No time zone conversion is performed and the original offset is preserved.
-    /// The exact definition of "week" (for example, ISO-8601 Monday start) is determined by
-    /// the implementation of <c>ToStartOf(UnitOfTime.Week)</c>.
+    /// Weeks begin on Monday.
     /// </remarks>
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static DateTimeOffset ToStartOfWeek(this DateTimeOffset dateTimeOffset) =>
-        dateTimeOffset.ToStartOf(UnitOfTime.Week);
+        new DateTimeOffset(dateTimeOffset.Date, dateTimeOffset.Offset).AddDays(-(((int)dateTimeOffset.DayOfWeek + 6) % 7));
 
     /// <summary>
     /// Returns the end of the week containing <paramref name="dateTimeOffset"/>,
@@ -47,7 +46,7 @@ public static class DateTimeOffsetsWeeksExtension
     /// </remarks>
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static DateTimeOffset ToEndOfWeek(this DateTimeOffset dateTimeOffset) =>
-        dateTimeOffset.ToEndOf(UnitOfTime.Week);
+        dateTimeOffset.ToStartOfWeek().AddDays(7).AddTicks(-1);
 
     /// <summary>
     /// Returns the start of the week immediately following the week containing <paramref name="dateTimeOffset"/>,
@@ -157,7 +156,7 @@ public static class DateTimeOffsetsWeeksExtension
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static DateTimeOffset ToStartOfTzWeek(this DateTimeOffset utcInstant, TimeZoneInfo tz, DayOfWeek firstDayOfWeek = DayOfWeek.Monday)
     {
-        DateTime startLocal = GetStartOfTzWeekLocal(NormalizeUtc(utcInstant), tz, firstDayOfWeek);
+        DateTime startLocal = GetStartOfTzWeekLocal(utcInstant, tz, firstDayOfWeek);
         return ResolveLocalWallTimeToUtc(startLocal, tz);
     }
 
@@ -182,7 +181,7 @@ public static class DateTimeOffsetsWeeksExtension
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static DateTimeOffset ToStartOfNextTzWeek(this DateTimeOffset utcInstant, TimeZoneInfo tz, DayOfWeek firstDayOfWeek = DayOfWeek.Monday)
     {
-        DateTime startLocal = GetStartOfTzWeekLocal(NormalizeUtc(utcInstant), tz, firstDayOfWeek);
+        DateTime startLocal = GetStartOfTzWeekLocal(utcInstant, tz, firstDayOfWeek);
         return ResolveLocalWallTimeToUtc(startLocal.AddDays(7), tz);
     }
 
@@ -207,7 +206,7 @@ public static class DateTimeOffsetsWeeksExtension
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static DateTimeOffset ToStartOfPreviousTzWeek(this DateTimeOffset utcInstant, TimeZoneInfo tz, DayOfWeek firstDayOfWeek = DayOfWeek.Monday)
     {
-        DateTime startLocal = GetStartOfTzWeekLocal(NormalizeUtc(utcInstant), tz, firstDayOfWeek);
+        DateTime startLocal = GetStartOfTzWeekLocal(utcInstant, tz, firstDayOfWeek);
         return ResolveLocalWallTimeToUtc(startLocal.AddDays(-7), tz);
     }
 
@@ -233,7 +232,7 @@ public static class DateTimeOffsetsWeeksExtension
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static DateTimeOffset ToEndOfTzWeek(this DateTimeOffset utcInstant, TimeZoneInfo tz, DayOfWeek firstDayOfWeek = DayOfWeek.Monday)
     {
-        DateTime startLocal = GetStartOfTzWeekLocal(NormalizeUtc(utcInstant), tz, firstDayOfWeek);
+        DateTime startLocal = GetStartOfTzWeekLocal(utcInstant, tz, firstDayOfWeek);
         DateTimeOffset nextStartUtc = ResolveLocalWallTimeToUtc(startLocal.AddDays(7), tz);
         return nextStartUtc.AddTicks(-1);
     }
@@ -259,7 +258,7 @@ public static class DateTimeOffsetsWeeksExtension
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static DateTimeOffset ToEndOfPreviousTzWeek(this DateTimeOffset utcInstant, TimeZoneInfo tz, DayOfWeek firstDayOfWeek = DayOfWeek.Monday)
     {
-        DateTime startLocal = GetStartOfTzWeekLocal(NormalizeUtc(utcInstant), tz, firstDayOfWeek);
+        DateTime startLocal = GetStartOfTzWeekLocal(utcInstant, tz, firstDayOfWeek);
         DateTimeOffset startUtc = ResolveLocalWallTimeToUtc(startLocal, tz);
         return startUtc.AddTicks(-1);
     }
@@ -286,7 +285,7 @@ public static class DateTimeOffsetsWeeksExtension
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static DateTimeOffset ToEndOfNextTzWeek(this DateTimeOffset utcInstant, TimeZoneInfo tz, DayOfWeek firstDayOfWeek = DayOfWeek.Monday)
     {
-        DateTime startLocal = GetStartOfTzWeekLocal(NormalizeUtc(utcInstant), tz, firstDayOfWeek);
+        DateTime startLocal = GetStartOfTzWeekLocal(utcInstant, tz, firstDayOfWeek);
         DateTimeOffset startAfterNextUtc = ResolveLocalWallTimeToUtc(startLocal.AddDays(14), tz);
         return startAfterNextUtc.AddTicks(-1);
     }
@@ -307,7 +306,7 @@ public static class DateTimeOffsetsWeeksExtension
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int ToTzWeekNumber(this DateTimeOffset utcInstant, TimeZoneInfo tz)
     {
-        DateTimeOffset local = TimeZoneInfo.ConvertTime(NormalizeUtc(utcInstant), tz);
+        DateTimeOffset local = TimeZoneInfo.ConvertTime(utcInstant, tz);
         return ISOWeek.GetWeekOfYear(local.Date);
     }
 
@@ -322,22 +321,7 @@ public static class DateTimeOffsetsWeeksExtension
     /// </remarks>
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int ToUtcWeekNumber(this DateTimeOffset utcInstant) =>
-        ISOWeek.GetWeekOfYear(NormalizeUtc(utcInstant)
-            .UtcDateTime);
-
-    /// <summary>
-    /// Normalizes a <see cref="DateTimeOffset"/> to a UTC instant.
-    /// </summary>
-    /// <param name="dto">The instant to express with a zero UTC offset.</param>
-    /// <returns>
-    /// A value representing the same instant in time with offset <c>+00:00</c>.
-    /// </returns>
-    /// <remarks>
-    /// This avoids calling <see cref="DateTimeOffset.ToUniversalTime"/> when the value is already UTC.
-    /// </remarks>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static DateTimeOffset NormalizeUtc(DateTimeOffset dto) =>
-        dto.Offset == TimeSpan.Zero ? dto : dto.ToUniversalTime();
+        ISOWeek.GetWeekOfYear(utcInstant.UtcDateTime);
 
     /// <summary>
     /// Computes the local (wall-clock) start-of-week midnight for the week containing the specified UTC instant in <paramref name="tz"/>.
@@ -356,7 +340,7 @@ public static class DateTimeOffsetsWeeksExtension
     private static DateTime GetStartOfTzWeekLocal(DateTimeOffset utc, TimeZoneInfo tz, DayOfWeek firstDayOfWeek)
     {
         DateTimeOffset local = TimeZoneInfo.ConvertTime(utc, tz);
-        DateTime localMidnight = DateTime.SpecifyKind(local.Date, DateTimeKind.Unspecified);
+        DateTime localMidnight = local.Date;
 
         int diff = (7 + (localMidnight.DayOfWeek - firstDayOfWeek)) % 7;
         return localMidnight.AddDays(-diff);
