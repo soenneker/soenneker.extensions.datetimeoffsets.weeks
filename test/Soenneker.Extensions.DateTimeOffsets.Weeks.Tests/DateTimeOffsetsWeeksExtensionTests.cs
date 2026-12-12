@@ -175,7 +175,7 @@ public sealed class DateTimeOffsetsWeeksExtensionTests : UnitTest
     [Test]
     public void ToStartOfTzWeek_Eastern_week_containing_DST_spring_forward()
     {
-        TimeZoneInfo eastern = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time");
+        TimeZoneInfo eastern = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
         // Wednesday March 11 2026 15:00 UTC = 11:00 AM Eastern (after DST)
         var d = new DateTimeOffset(2026, 3, 11, 15, 0, 0, TimeSpan.Zero);
         DateTimeOffset start = d.ToStartOfTzWeek(eastern, DayOfWeek.Monday);
@@ -189,7 +189,7 @@ public sealed class DateTimeOffsetsWeeksExtensionTests : UnitTest
     [Test]
     public void ToEndOfTzWeek_Eastern_before_DST_spring_forward()
     {
-        TimeZoneInfo eastern = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time");
+        TimeZoneInfo eastern = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
         // Week of March 2-8 2026. End of week = last tick before March 9 00:00 Eastern.
         // March 9 00:00 Eastern (DST) = 05:00 UTC. So end = 05:00 UTC - 1 tick.
         var d = new DateTimeOffset(2026, 3, 4, 12, 0, 0, TimeSpan.Zero);
@@ -228,7 +228,7 @@ public sealed class DateTimeOffsetsWeeksExtensionTests : UnitTest
     public void ToTzWeekNumber_at_year_boundary_can_differ_from_UTC()
     {
         // 2026-01-04 22:00 UTC = Sunday Jan 4 (week 1 in UTC); in Tokyo = Monday Jan 5 07:00 -> week 2
-        TimeZoneInfo tokyo = TimeZoneInfo.FindSystemTimeZoneById("Tokyo Standard Time");
+        TimeZoneInfo tokyo = TimeZoneInfo.FindSystemTimeZoneById("Asia/Tokyo");
         var utc = new DateTimeOffset(2026, 1, 4, 22, 0, 0, TimeSpan.Zero);
         int utcWeek = utc.ToUtcWeekNumber();
         int tzWeek = utc.ToTzWeekNumber(tokyo);

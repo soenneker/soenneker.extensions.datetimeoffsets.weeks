@@ -36,7 +36,7 @@ Previous and next boundaries are available through `ToStartOfPreviousWeek()`, `T
 The `Tz` methods first determine the input instant's local date in the supplied time zone, then return the corresponding boundary as a UTC `DateTimeOffset`. Monday is the default, but any `DayOfWeek` can be selected.
 
 ```csharp
-TimeZoneInfo eastern = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time");
+TimeZoneInfo eastern = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
 var instant = new DateTimeOffset(2026, 3, 4, 12, 0, 0, TimeSpan.Zero);
 
 DateTimeOffset mondayStartUtc = instant.ToStartOfTzWeek(eastern);
