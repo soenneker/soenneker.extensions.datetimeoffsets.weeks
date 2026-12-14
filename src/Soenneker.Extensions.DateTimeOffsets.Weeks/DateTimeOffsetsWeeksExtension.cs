@@ -376,6 +376,9 @@ public static class DateTimeOffsetsWeeksExtension
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static DateTimeOffset ResolveLocalWallTimeToUtc(DateTime localWallTimeUnspecified, TimeZoneInfo tz)
     {
+        if (ReferenceEquals(tz, TimeZoneInfo.Utc))
+            return new DateTimeOffset(localWallTimeUnspecified, TimeSpan.Zero);
+
         if (localWallTimeUnspecified.Kind != DateTimeKind.Unspecified)
             localWallTimeUnspecified = DateTime.SpecifyKind(localWallTimeUnspecified, DateTimeKind.Unspecified);
 
