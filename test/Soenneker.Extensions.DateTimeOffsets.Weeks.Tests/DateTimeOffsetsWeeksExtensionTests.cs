@@ -269,4 +269,13 @@ public sealed class DateTimeOffsetsWeeksExtensionTests : UnitTest
         end.Should().BeOnOrAfter(d);
         (end - start).Should().Be(TimeSpan.FromDays(7).Add(TimeSpan.FromTicks(-1)));
     }
+
+    [Test]
+    public void Week_starts_on_local_Monday_even_when_UTC_is_still_Sunday()
+    {
+        var value = new DateTimeOffset(2024, 1, 1, 0, 15, 0, TimeSpan.FromHours(14));
+        DateTimeOffset result = value.ToStartOfWeek();
+        result.Ticks.Should().Be(value.Date.Ticks);
+        result.Offset.Should().Be(value.Offset);
+    }
 }

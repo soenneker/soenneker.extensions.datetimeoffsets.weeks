@@ -29,8 +29,13 @@ public static class DateTimeOffsetsWeeksExtension
     /// Weeks begin on Monday.
     /// </remarks>
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static DateTimeOffset ToStartOfWeek(this DateTimeOffset dateTimeOffset) =>
-        new DateTimeOffset(dateTimeOffset.Date, dateTimeOffset.Offset).AddDays(-(((int)dateTimeOffset.DayOfWeek + 6) % 7));
+    public static DateTimeOffset ToStartOfWeek(this DateTimeOffset dateTimeOffset)
+    {
+        // Local ticks start on a Monday, independent of the UTC offset.
+        const long ticksPerWeek = 7 * TimeSpan.TicksPerDay;
+        long ticks = dateTimeOffset.Ticks;
+        return new DateTimeOffset(ticks - ticks % ticksPerWeek, dateTimeOffset.Offset);
+    }
 
     /// <summary>
     /// Returns the end of the week containing <paramref name="dateTimeOffset"/>,
@@ -306,6 +311,9 @@ public static class DateTimeOffsetsWeeksExtension
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int ToTzWeekNumber(this DateTimeOffset utcInstant, TimeZoneInfo tz)
     {
+        if (ReferenceEquals(tz, TimeZoneInfo.Utc))
+            return utcInstant.ToUtcWeekNumber();
+
         DateTimeOffset local = TimeZoneInfo.ConvertTime(utcInstant, tz);
         return ISOWeek.GetWeekOfYear(local.Date);
     }
@@ -339,8 +347,16 @@ public static class DateTimeOffsetsWeeksExtension
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static DateTime GetStartOfTzWeekLocal(DateTimeOffset utc, TimeZoneInfo tz, DayOfWeek firstDayOfWeek)
     {
-        DateTimeOffset local = TimeZoneInfo.ConvertTime(utc, tz);
-        DateTime localMidnight = local.Date;
+        DateTime local = ReferenceEquals(tz, TimeZoneInfo.Utc)
+            ? utc.UtcDateTime
+            : TimeZoneInfo.ConvertTime(utc, tz).DateTime;
+        if (firstDayOfWeek == DayOfWeek.Monday)
+        {
+            const long ticksPerWeek = 7 * TimeSpan.TicksPerDay;
+            return new DateTime(local.Ticks - local.Ticks % ticksPerWeek);
+        }
+
+        DateTime localMidnight = DateTime.SpecifyKind(local.Date, DateTimeKind.Unspecified);
 
         int diff = (7 + (localMidnight.DayOfWeek - firstDayOfWeek)) % 7;
         return localMidnight.AddDays(-diff);
