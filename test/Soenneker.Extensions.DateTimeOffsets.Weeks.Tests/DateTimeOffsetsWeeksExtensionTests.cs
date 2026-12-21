@@ -278,4 +278,20 @@ public sealed class DateTimeOffsetsWeeksExtensionTests : UnitTest
         result.Ticks.Should().Be(value.Date.Ticks);
         result.Offset.Should().Be(value.Offset);
     }
+
+    [Test]
+    public void Boundary_cache_distinguishes_zones_with_the_same_id()
+    {
+        var instant = new System.DateTimeOffset(2024, 1, 1, 12, 0, 0, System.TimeSpan.Zero);
+        var first = System.TimeZoneInfo.CreateCustomTimeZone("Test", System.TimeSpan.FromHours(1), "Test", "Test");
+        var second = System.TimeZoneInfo.CreateCustomTimeZone("Test", System.TimeSpan.FromHours(2), "Test", "Test");
+
+        foreach (var zone in new[] { first, first, second, second, first })
+        {
+            var result = instant.ToStartOfTzWeek(zone);
+            var midnight = new System.DateTime(2024, 1, 1);
+            if (result.Ticks != midnight.Ticks - zone.BaseUtcOffset.Ticks || result.Offset != System.TimeSpan.Zero)
+                throw new System.InvalidOperationException("Incorrect UTC boundary for the supplied zone.");
+        }
+    }
 }

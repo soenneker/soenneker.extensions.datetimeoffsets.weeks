@@ -400,6 +400,20 @@ public static class DateTimeOffsetsWeeksExtension
 
         DateTime local = localWallTimeUnspecified;
 
+        if (ReferenceEquals(_lastBoundary.Zone, tz) && _lastBoundary.Local == local)
+            return _lastBoundary.Utc;
+
+        DateTimeOffset resolved = ResolveUncached(local, tz);
+        _lastBoundary = (tz, local, resolved);
+        return resolved;
+    }
+
+    // Only the most recent successful conversion is retained on each thread.
+    [System.ThreadStatic]
+    private static (TimeZoneInfo? Zone, DateTime Local, DateTimeOffset Utc) _lastBoundary;
+
+    private static DateTimeOffset ResolveUncached(DateTime local, TimeZoneInfo tz)
+    {
         while (tz.IsInvalidTime(local))
             local = local.AddMinutes(_invalidStepMinutes);
 
