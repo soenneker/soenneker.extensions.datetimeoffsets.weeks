@@ -400,37 +400,17 @@ public static class DateTimeOffsetsWeeksExtension
 
         DateTime local = localWallTimeUnspecified;
 
-        ref var cache = ref _lastBoundary;
-        bool sameZone = ReferenceEquals(cache.Zone, tz);
-        if (sameZone)
-        {
-            if (cache.Local == local)
-                return cache.Utc;
-            if (cache.PreviousLocal == local)
-                return cache.PreviousUtc;
-        }
+        if (ReferenceEquals(_lastBoundary.Zone, tz) && _lastBoundary.Local == local)
+            return _lastBoundary.Utc;
 
         DateTimeOffset resolved = ResolveUncached(local, tz);
-        if (sameZone)
-        {
-            cache.PreviousLocal = cache.Local;
-            cache.PreviousUtc = cache.Utc;
-        }
-        else
-        {
-            cache.Zone = tz;
-            cache.PreviousLocal = local;
-            cache.PreviousUtc = resolved;
-        }
-
-        cache.Local = local;
-        cache.Utc = resolved;
+        _lastBoundary = (tz, local, resolved);
         return resolved;
     }
 
-    // Keep both ends of a range on this thread. Changing zones replaces both entries.
+    // Only the most recent successful conversion is retained on each thread.
     [System.ThreadStatic]
-    private static (TimeZoneInfo? Zone, DateTime Local, DateTimeOffset Utc, DateTime PreviousLocal, DateTimeOffset PreviousUtc) _lastBoundary;
+    private static (TimeZoneInfo? Zone, DateTime Local, DateTimeOffset Utc) _lastBoundary;
 
     private static DateTimeOffset ResolveUncached(DateTime local, TimeZoneInfo tz)
     {
