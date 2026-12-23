@@ -3,6 +3,7 @@ using System.Diagnostics.Contracts;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Soenneker.Enums.UnitOfTime;
+using Soenneker.Extensions.TimeZoneInfos;
 
 namespace Soenneker.Extensions.DateTimeOffsets.Weeks;
 
@@ -12,10 +13,6 @@ namespace Soenneker.Extensions.DateTimeOffsets.Weeks;
 /// </summary>
 public static class DateTimeOffsetsWeeksExtension
 {
-    // Most DST gaps are 60 minutes, but some zones have had different transitions historically.
-    // Keep it conservative while still avoiding excessive IsInvalidTime() calls.
-    private const int _invalidStepMinutes = 1;
-
     /// <summary>
     /// Returns the start of the week containing <paramref name="dateTimeOffset"/>,
     /// using this library's <see cref="UnitOfTime.Week"/> definition.
@@ -403,7 +400,7 @@ public static class DateTimeOffsetsWeeksExtension
         if (ReferenceEquals(_lastBoundary.Zone, tz) && _lastBoundary.Local == local)
             return _lastBoundary.Utc;
 
-        DateTimeOffset resolved = ResolveUncached(local, tz);
+        DateTimeOffset resolved = tz.ResolveLocalBoundaryToUtc(local);
         _lastBoundary = (tz, local, resolved);
         return resolved;
     }
@@ -411,22 +408,4 @@ public static class DateTimeOffsetsWeeksExtension
     // Only the most recent successful conversion is retained on each thread.
     [System.ThreadStatic]
     private static (TimeZoneInfo? Zone, DateTime Local, DateTimeOffset Utc) _lastBoundary;
-
-    private static DateTimeOffset ResolveUncached(DateTime local, TimeZoneInfo tz)
-    {
-        while (tz.IsInvalidTime(local))
-            local = local.AddMinutes(_invalidStepMinutes);
-
-        if (tz.IsAmbiguousTime(local))
-        {
-            TimeSpan[] offsets = tz.GetAmbiguousTimeOffsets(local);
-            TimeSpan chosen = offsets[0] >= offsets[1] ? offsets[0] : offsets[1];
-
-            DateTime utc = DateTime.SpecifyKind(local - chosen, DateTimeKind.Utc);
-            return new DateTimeOffset(utc, TimeSpan.Zero);
-        }
-
-        DateTime utcResult = TimeZoneInfo.ConvertTimeToUtc(local, tz);
-        return new DateTimeOffset(utcResult, TimeSpan.Zero);
-    }
 }
